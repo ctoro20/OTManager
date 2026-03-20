@@ -564,43 +564,57 @@ function renderKanban() {
 //  PROFESIONALES
 // ══════════════════════════════════════════════════════
 function renderProfesionales() {
+  const ESPS = ['Electricista BT','Electricista AT','Instalador Redes','Fibra Óptica','CCTV',
+                'Cableado Estructurado','Certificación Fluke','Trabajo en Altura','Diseño Redes','Inspección Técnica'];
   let html = '';
   PROFESIONALES.forEach(p => {
-    const docVals  = DOCS_INDUSTRIA.map(({ key }) => getDocMeta(key, p.docs[key]));
-    const vencidos = docVals.filter(d => d.vencido || d.falta).length;
-    const alertas  = docVals.filter(d => d.alerta).length;
-    const initials = p.nombre.split(' ').map(x => x[0]).join('').substring(0, 2).toUpperCase();
-    const statusDoc = vencidos > 0
-      ? `<span class="badge badge-danger">⚠ ${vencidos} vencido${vencidos > 1 ? 's' : ''}</span>`
-      : alertas > 0
-        ? `<span class="badge badge-warning">! ${alertas} por vencer</span>`
-        : `<span class="badge badge-success">Docs OK</span>`;
+    const initials  = p.nombre.split(' ').map(x => x[0]).join('').substring(0, 2).toUpperCase();
+    const estado    = getEstadoProf(p);
+    const total     = DOCS_INDUSTRIA.length;
+    const okCount   = DOCS_INDUSTRIA.filter(d => docStatus(p.docs[d.key]) === 'ok').length;
+    const pct       = Math.round(okCount / total * 100);
+    const alertas   = DOCS_INDUSTRIA
+      .map(d => ({ label:d.label, ...p.docs[d.key], st:docStatus(p.docs[d.key]) }))
+      .filter(d => d.st === 'alerta' || d.st === 'vencido')
+      .sort((a, b) => (a.vence||'9999') > (b.vence||'9999') ? 1 : -1);
+    const alertaBanner = alertas.slice(0, 2).map(a => {
+      const dias = diasRestantes(a.vence);
+      return a.st === 'vencido'
+        ? `<div style="font-size:.72rem"><span class="text-danger"><i class="fas fa-times-circle mr-1"></i><strong>${a.label}</strong> — vencido hace ${Math.abs(dias)} días</span></div>`
+        : `<div style="font-size:.72rem"><span class="text-warning"><i class="fas fa-clock mr-1"></i><strong>${a.label}</strong> — vence en ${dias} días</span></div>`;
+    }).join('');
+    const borderColor = estado === 'habilitado' ? '#16a34a' : estado === 'advertencia' ? '#ea580c' : '#dc2626';
     html += `<div class="col-lg-4 col-md-6 mb-3">
-      <div class="card prof-card h-100">
-        <div class="card-body">
-          <div class="d-flex align-items-start mb-3">
+      <div class="card prof-card h-100" style="border-left:4px solid ${borderColor}">
+        <div class="card-body pb-2">
+          <div class="d-flex align-items-start mb-2">
             <div class="prof-avatar mr-3">${initials}</div>
-            <div>
-              <div style="font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;font-weight:700;color:var(--navy);line-height:1.2">${p.nombre}</div>
-              <div style="font-size:.78rem;color:#6c757d">${p.cargo}</div>
-              <div style="font-size:.75rem;color:#9ca3af">${p.rut}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-family:'Barlow Condensed',sans-serif;font-size:1.05rem;font-weight:700;color:var(--navy);line-height:1.2">${p.nombre}</div>
+              <div style="font-size:.77rem;color:#6c757d">${p.cargo}</div>
+              <div style="font-size:.72rem;color:#9ca3af">${p.rut}</div>
             </div>
-            <div class="ml-auto">${statusDoc}</div>
+            <div class="ml-2 flex-shrink-0">${habBadge(estado)}</div>
           </div>
-          <div class="mb-2">
-            ${p.especialidades.map(e => `<span class="badge badge-light border mr-1 mb-1" style="font-size:.72rem">${e}</span>`).join('')}
+          <div class="mb-2">${p.especialidades.map(e => `<span class="badge badge-light border mr-1 mb-1" style="font-size:.69rem">${e}</span>`).join('')}</div>
+          <div style="font-size:.75rem;color:#6c757d" class="mb-2">
+            <i class="fas fa-phone mr-1"></i>${p.telefono} &nbsp; <i class="fas fa-envelope mr-1"></i>${p.email}
           </div>
-            <div style="font-size:.78rem;color:#6c757d" class="mb-2">
-              <i class="fas fa-phone mr-1"></i>${p.telefono} &nbsp; <i class="fas fa-envelope mr-1"></i>${p.email}
-            </div>
-            <hr class="my-2"/>
-            <div style="font-size:.73rem;font-weight:700;color:#9ca3af;letter-spacing:.5px;margin-bottom:.3rem">DOCUMENTACIÓN</div>
-            <div>${docVals.map(d => docBadge(d)).join('')}</div>
+          <div class="mb-1" style="font-size:.69rem;font-weight:700;color:#94a3b8;letter-spacing:.5px">DOCUMENTACIÓN — ${okCount}/${total} vigentes</div>
+          <div class="prof-doc-progress mb-2">
+            <div class="prof-doc-progress-fill" style="width:${pct}%;background:${borderColor}"></div>
           </div>
-        <div class="card-footer py-2 d-flex justify-content-end" style="gap:.4rem">
-          <button class="btn btn-xs btn-outline-primary" onclick="verProfesional('${p.id}')"><i class="fas fa-eye mr-1"></i>Ver</button>
-          <button class="btn btn-xs btn-outline-warning" onclick="editarProfesional('${p.id}')"><i class="fas fa-edit mr-1"></i>Editar</button>
-          <button class="btn btn-xs btn-outline-success"><i class="fas fa-ticket-alt mr-1"></i>Asignar OT</button>
+          ${alertaBanner ? `<div class="prof-alerta-box">${alertaBanner}</div>` : ''}
+          ${p.motivoBloqueo ? `<div class="prof-bloqueo-box"><i class="fas fa-lock mr-1"></i>${p.motivoBloqueo}</div>` : ''}
+        </div>
+        <div class="card-footer py-2 d-flex" style="gap:.35rem">
+          <button class="btn btn-xs btn-primary flex-fill" onclick="gestionarDocsProfesional('${p.id}')">
+            <i class="fas fa-folder-open mr-1"></i>Documentación
+          </button>
+          <button class="btn btn-xs btn-outline-warning" onclick="editarProfesional('${p.id}')" title="Editar datos"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-xs btn-outline-${estado === 'habilitado' ? 'danger' : 'success'}" onclick="toggleHabilitacion('${p.id}')" title="${estado === 'habilitado' ? 'Bloquear profesional' : 'Habilitar profesional'}">
+            <i class="fas fa-${estado === 'habilitado' ? 'ban' : 'check'}"></i>
+          </button>
         </div>
       </div>
     </div>`;
@@ -608,131 +622,199 @@ function renderProfesionales() {
   $('#profesionalesGrid').html(html);
 }
 
-function verProfesional(id) {
+function gestionarDocsProfesional(id) {
   const p = PROFESIONALES.find(x => x.id === id);
   if (!p) return;
-  const docsHtml = DOCS_INDUSTRIA.reduce((acc, d) => {
-    const grupo = d.grupo;
-    if (!acc[grupo]) acc[grupo] = [];
-    const doc = getDocMeta(d.key, p.docs[d.key]);
-    acc[grupo].push(`<div class="d-flex align-items-center justify-content-between py-1" style="border-bottom:1px solid #f5f5f5;font-size:.83rem">
-      <span>${docBadge(doc)}</span>
-      <button class="btn btn-xs btn-outline-secondary ml-2"><i class="fas fa-upload"></i></button>
-    </div>`);
-    return acc;
-  }, {});
-  let docsSection = '';
-  Object.entries(docsHtml).forEach(([grupo, items]) => {
-    docsSection += `<div class="mb-3"><div class="form-section-title">${grupo}</div>${items.join('')}</div>`;
-  });
-  const initials = p.nombre.split(' ').map(x => x[0]).join('').substring(0, 2).toUpperCase();
-  const estado = getEstadoProf(p);
-  const html = `
-      <div class="d-flex align-items-center mb-3">
-        <div class="prof-avatar mr-3" style="width:72px;height:72px;font-size:1.6rem">${initials}</div>
-        <div>
-        <h5 style="font-family:'Barlow Condensed',sans-serif;font-size:1.3rem;color:var(--navy);margin:0">${p.nombre}</h5>
-          <div style="font-size:.85rem;color:#6c757d">${p.cargo}</div>
-          <div style="font-size:.8rem;color:#9ca3af">RUT: ${p.rut} &nbsp;·&nbsp; ${habBadge(estado)}</div>
+  const initials  = p.nombre.split(' ').map(x => x[0]).join('').substring(0, 2).toUpperCase();
+  const estado    = getEstadoProf(p);
+  const total     = DOCS_INDUSTRIA.length;
+  const okCount   = DOCS_INDUSTRIA.filter(d => docStatus(p.docs[d.key]) === 'ok').length;
+  const vencCount = DOCS_INDUSTRIA.filter(d => ['vencido','falta'].includes(docStatus(p.docs[d.key]))).length;
+  const warnCount = DOCS_INDUSTRIA.filter(d => docStatus(p.docs[d.key]) === 'alerta').length;
+  const bannerCls = estado === 'habilitado' ? 'hab-banner-ok' : estado === 'advertencia' ? 'hab-banner-warn' : 'hab-banner-block';
+  const bannerMsg = estado === 'habilitado'
+    ? 'Todos los documentos obligatorios están vigentes. El profesional puede ser asignado a servicios.'
+    : estado === 'advertencia'
+    ? 'Hay documentos próximos a vencer. Gestiona la renovación antes de que el profesional quede bloqueado.'
+    : `Profesional bloqueado — no puede ser asignado a nuevos servicios. ${p.motivoBloqueo || 'Revisar documentación.'}`;
+  const grupos = {};
+  DOCS_INDUSTRIA.forEach(d => { (grupos[d.grupo] = grupos[d.grupo] || []).push(d); });
+  let docsHtml = '';
+  Object.entries(grupos).forEach(([grupo, items]) => {
+    const rows = items.map(di => {
+      const doc = p.docs[di.key] || {};
+      const st  = docStatus(doc);
+      const dias = diasRestantes(doc.vence);
+      const diasTxt = doc.vence
+        ? (dias < 0 ? `Vencido hace ${Math.abs(dias)} días` : dias === 0 ? 'Vence hoy' : `Vence en ${dias} días`)
+        : 'Sin vencimiento';
+      const rowCls = st === 'vencido' ? 'doc-mgmt-row-venc' : st === 'alerta' ? 'doc-mgmt-row-warn' : st === 'falta' ? 'doc-mgmt-row-falta' : '';
+      return `
+      <div class="doc-mgmt-row ${rowCls}" id="row-${p.id}-${di.key}">
+        <div class="doc-m-icon"><i class="fas fa-${di.icon}"></i></div>
+        <div class="doc-m-body">
+          <div class="doc-m-name">
+            ${di.label}
+            <span class="doc-${di.obligatorio ? 'obligatorio' : 'opcional'}">${di.obligatorio ? 'Obligatorio' : 'Opcional'}</span>
+          </div>
+          ${doc.archivo
+            ? `<div class="doc-m-archivo"><i class="fas fa-paperclip mr-1"></i>${doc.archivo} <span class="doc-m-sep">·</span> <i class="fas fa-calendar-plus mr-1"></i>Cargado: ${fmtFecha(doc.fechaCarga)}</div>`
+            : `<div class="doc-m-archivo sin-archivo"><i class="fas fa-exclamation-circle mr-1"></i>Sin archivo cargado</div>`}
+          <div class="doc-m-vence ${st === 'vencido' ? 'text-danger' : st === 'alerta' ? 'text-warning' : 'text-muted'}">
+            ${doc.vence ? `<i class="fas fa-calendar-check mr-1"></i>Vence: ${fmtFecha(doc.vence)} — ${diasTxt}` : `<i class="fas fa-infinity mr-1"></i>${diasTxt}`}
+          </div>
+        </div>
+        <div class="doc-m-right">
+          ${docStatusChip(st)}
+          <div class="doc-m-actions mt-1">
+            ${doc.archivo ? `<button class="btn btn-xs btn-outline-secondary" title="Descargar"><i class="fas fa-download"></i></button>` : ''}
+            <button class="btn btn-xs btn-outline-primary ml-1" onclick="abrirUploadDoc('${p.id}','${di.key}')"><i class="fas fa-upload mr-1"></i>Subir</button>
+          </div>
         </div>
       </div>
-    <div class="mb-3">
-      <div class="form-section-title">Contacto</div>
-      <div style="font-size:.85rem"><i class="fas fa-phone mr-2 text-primary"></i>${p.telefono}</div>
-      <div style="font-size:.85rem"><i class="fas fa-envelope mr-2 text-primary"></i>${p.email}</div>
+      <div class="doc-upload-form" id="upload-${p.id}-${di.key}" style="display:none">
+        <div class="d-flex align-items-end flex-wrap" style="gap:.5rem">
+          <div style="flex:1;min-width:180px">
+            <label class="form-label-sm mb-1">Seleccionar archivo</label>
+            <div class="doc-upload-zone"><i class="fas fa-cloud-upload-alt mr-2"></i>PDF, JPG — arrastra o haz clic</div>
+          </div>
+          <div style="min-width:145px">
+            <label class="form-label-sm mb-1">${di.key === 'mutual' ? 'Vigencia (si aplica)' : 'Nueva fecha de vencimiento'}</label>
+            <input type="date" class="form-control form-control-sm" id="vence-${p.id}-${di.key}" value="${doc.vence || ''}"/>
+          </div>
+          <div class="d-flex" style="gap:.3rem">
+            <button class="btn btn-sm btn-accent" onclick="simularSubida('${p.id}','${di.key}')"><i class="fas fa-check mr-1"></i>Registrar</button>
+            <button class="btn btn-sm btn-light" onclick="cerrarUploadDoc('${p.id}','${di.key}')">Cancelar</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    docsHtml += `<div class="doc-grupo-blk">
+      <div class="doc-grupo-titulo"><i class="fas fa-layer-group mr-2"></i>${grupo}</div>
+      ${rows}
+    </div>`;
+  });
+  const html = `
+    <div class="prof-doc-hero">
+      <div class="prof-avatar mr-3" style="width:60px;height:60px;font-size:1.3rem">${initials}</div>
+      <div style="flex:1">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-size:1.15rem;font-weight:700;color:var(--navy)">${p.nombre}</div>
+        <div style="font-size:.78rem;color:#6c757d">${p.cargo} — RUT ${p.rut}</div>
+        <div class="mt-1">${p.especialidades.map(e=>`<span class="badge badge-light border mr-1" style="font-size:.68rem">${e}</span>`).join('')}</div>
+      </div>
+      <div class="text-right flex-shrink-0">
+        ${habBadge(estado)}
+        <div class="mt-1" style="font-size:.7rem;color:#94a3b8">${okCount}/${total} ok · ${vencCount} bloq. · ${warnCount} alerta</div>
+      </div>
     </div>
-    <div class="mb-3">
-      <div class="form-section-title">Especialidades</div>
-      ${p.especialidades.map(e => `<span class="badge badge-primary mr-1">${e}</span>`).join('')}
+    <div class="hab-banner ${bannerCls}">
+      <i class="fas fa-${estado === 'habilitado' ? 'check-circle' : estado === 'advertencia' ? 'exclamation-triangle' : 'ban'} mr-2" style="font-size:1.05rem;flex-shrink:0;margin-top:.1rem"></i>
+      <div style="flex:1;font-size:.83rem">${bannerMsg}</div>
+      <button class="btn btn-sm btn-${estado === 'habilitado' ? 'danger' : 'success'} ml-2 flex-shrink-0" onclick="toggleHabilitacion('${p.id}');gestionarDocsProfesional('${p.id}')">
+        <i class="fas fa-${estado === 'habilitado' ? 'ban' : 'check'} mr-1"></i>${estado === 'habilitado' ? 'Bloquear' : 'Habilitar'}
+      </button>
     </div>
-    <div class="form-section-title" style="font-size:1rem">Documentos y Habilitaciones</div>
-    <small class="text-muted d-block mb-2">Estándar industria eléctrica / minera — faenas en altura</small>
-    ${docsSection}
-  `;
-  openPanel(`<i class="fas fa-hard-hat mr-2"></i>${p.nombre}`, html);
+    <div class="px-3 pb-3">${docsHtml}</div>`;
+  openPanel(`<i class="fas fa-folder-open mr-2"></i>Documentación — ${p.nombre}`, html);
+}
+
+function abrirUploadDoc(profId, docKey) {
+  $(`#upload-${profId}-${docKey}`).slideDown(180);
+  $(`#row-${profId}-${docKey}`).addClass('doc-mgmt-row-uploading');
+}
+
+function cerrarUploadDoc(profId, docKey) {
+  $(`#upload-${profId}-${docKey}`).slideUp(180);
+  $(`#row-${profId}-${docKey}`).removeClass('doc-mgmt-row-uploading');
+}
+
+function simularSubida(profId, docKey) {
+  const p = PROFESIONALES.find(x => x.id === profId);
+  if (!p) return;
+  const nVence = $(`#vence-${profId}-${docKey}`).val();
+  p.docs[docKey] = { vence: nVence || null, fechaCarga: '2026-03-20', archivo: `${docKey}_${profId}_2026.pdf` };
+  showToast('Documento registrado correctamente', 'success');
+  gestionarDocsProfesional(profId);
+  renderProfesionales();
+}
+
+function toggleHabilitacion(id) {
+  const p = PROFESIONALES.find(x => x.id === id);
+  if (!p) return;
+  p.habilitado = !p.habilitado;
+  p.motivoBloqueo = p.habilitado ? '' : 'Bloqueado manualmente por el coordinador.';
+  showToast(p.habilitado ? `${p.nombre} habilitado` : `${p.nombre} bloqueado`, p.habilitado ? 'success' : 'warning');
+  renderProfesionales();
 }
 
 function editarProfesional(id) {
   const p = PROFESIONALES.find(x => x.id === id);
   if (!p) return;
-  const docsInputs = DOCS_INDUSTRIA.map(d => {
-    const doc = p.docs[d.key] || {};
-    return `<div class="col-6 mb-2">
-      <label class="form-label-sm">${d.label}</label>
-      <input type="date" class="form-control form-control-sm" value="${doc.vence || ''}" title="${d.label}"/>
-    </div>`;
-  }).join('');
+  const ESPS = ['Electricista BT','Electricista AT','Instalador Redes','Fibra Óptica','CCTV',
+                'Cableado Estructurado','Certificación Fluke','Trabajo en Altura','Diseño Redes','Inspección Técnica'];
   const html = `
     <div class="form-section-title">Datos Personales</div>
     <div class="row mb-3">
       <div class="col-8 mb-2"><label class="form-label-sm">Nombre completo</label><input class="form-control form-control-sm" value="${p.nombre}"/></div>
       <div class="col-4 mb-2"><label class="form-label-sm">RUT</label><input class="form-control form-control-sm" value="${p.rut}"/></div>
       <div class="col-8 mb-2"><label class="form-label-sm">Cargo / Función</label><input class="form-control form-control-sm" value="${p.cargo}"/></div>
-      <div class="col-4 mb-2"><label class="form-label-sm">Estado</label>
-        <select class="form-control form-control-sm"><option>Activo</option><option>Inactivo</option><option>Suspendido</option></select>
+      <div class="col-4 mb-2"><label class="form-label-sm">Habilitación</label>
+        <select class="form-control form-control-sm">
+          <option ${p.habilitado ? 'selected' : ''}>Habilitado</option>
+          <option ${!p.habilitado ? 'selected' : ''}>Bloqueado</option>
+        </select>
       </div>
       <div class="col-6 mb-2"><label class="form-label-sm">Teléfono</label><input class="form-control form-control-sm" value="${p.telefono}"/></div>
       <div class="col-6 mb-2"><label class="form-label-sm">Email</label><input class="form-control form-control-sm" value="${p.email}"/></div>
+      <div class="col-12 mb-2"><label class="form-label-sm">Motivo de bloqueo (si aplica)</label>
+        <input class="form-control form-control-sm" value="${p.motivoBloqueo||''}" placeholder="Dejar vacío si está habilitado"/>
+      </div>
     </div>
     <div class="form-section-title">Especialidades</div>
     <div class="mb-3">
-      ${['Electricista BT','Electricista AT','Instalador Redes','Fibra Óptica','CCTV','Cableado Estructurado','Certificación Fluke','Trabajo en Altura','Diseño Redes','Inspección Técnica'].map(esp => `
+      ${ESPS.map(esp => `
         <div class="form-check form-check-inline" style="font-size:.82rem;margin-bottom:.3rem">
           <input class="form-check-input" type="checkbox" ${p.especialidades.includes(esp) ? 'checked' : ''}/>
           <label class="form-check-label">${esp}</label>
         </div>`).join('')}
     </div>
-    <div class="form-section-title">Vencimientos de Documentación</div>
-    <small class="text-muted d-block mb-2">Registra la fecha de vencimiento de cada habilitación. El sistema alertará 30 días antes.</small>
-    <div class="row">${docsInputs}</div>
-    <div class="form-section-title mt-2">Adjuntar Documentos Escaneados</div>
-    <div class="border rounded p-3 text-center mb-3" style="border-style:dashed!important;background:#f8f9fa;cursor:pointer">
-      <i class="fas fa-cloud-upload-alt fa-2x text-muted d-block mb-1"></i>
-      <small class="text-muted">Arrastra documentos aquí (PDF, JPG)</small>
-    </div>
-    <button class="btn btn-accent btn-sm w-100" onclick="guardarProfesional('${p.id}')">
-      <i class="fas fa-save mr-2"></i>Guardar Cambios
-    </button>
-  `;
+    <div class="d-flex" style="gap:.5rem">
+      <button class="btn btn-accent btn-sm flex-fill" onclick="guardarProfesional('${p.id}')"><i class="fas fa-save mr-2"></i>Guardar</button>
+      <button class="btn btn-outline-primary btn-sm" onclick="gestionarDocsProfesional('${p.id}')"><i class="fas fa-folder-open mr-1"></i>Documentación</button>
+    </div>`;
   openPanel(`<i class="fas fa-edit mr-2"></i>Editar — ${p.nombre}`, html);
 }
 
 function openNuevoProfesional() {
-  const docsInputs = DOCS_INDUSTRIA.map(d => `
-    <div class="col-6 mb-2">
-      <label class="form-label-sm">${d.label}</label>
-      <input type="date" class="form-control form-control-sm" title="${d.label}"/>
-    </div>`).join('');
+  const ESPS = ['Electricista BT','Electricista AT','Instalador Redes','Fibra Óptica','CCTV',
+                'Cableado Estructurado','Certificación Fluke','Trabajo en Altura','Diseño Redes','Inspección Técnica'];
   const html = `
     <div class="form-section-title">Datos Personales</div>
     <div class="row mb-3">
       <div class="col-8 mb-2"><label class="form-label-sm">Nombre completo</label><input class="form-control form-control-sm" placeholder="Nombre Apellido"/></div>
       <div class="col-4 mb-2"><label class="form-label-sm">RUT</label><input class="form-control form-control-sm" placeholder="12.345.678-9"/></div>
       <div class="col-8 mb-2"><label class="form-label-sm">Cargo / Función</label><input class="form-control form-control-sm" placeholder="Ej: Técnico en Telecomunicaciones"/></div>
-      <div class="col-4 mb-2"><label class="form-label-sm">Estado</label><select class="form-control form-control-sm"><option>Activo</option><option>Inactivo</option></select></div>
+      <div class="col-4 mb-2"><label class="form-label-sm">Estado inicial</label>
+        <select class="form-control form-control-sm"><option>Bloqueado</option><option>Habilitado</option></select>
+      </div>
       <div class="col-6 mb-2"><label class="form-label-sm">Teléfono</label><input class="form-control form-control-sm" placeholder="+56 9 XXXX XXXX"/></div>
       <div class="col-6 mb-2"><label class="form-label-sm">Email</label><input class="form-control form-control-sm" placeholder="nombre@empresa.cl"/></div>
     </div>
     <div class="form-section-title">Especialidades</div>
     <div class="mb-3">
-      ${['Electricista BT','Electricista AT','Instalador Redes','Fibra Óptica','CCTV','Cableado Estructurado','Certificación Fluke','Trabajo en Altura','Diseño Redes','Inspección Técnica'].map(esp => `
+      ${ESPS.map(esp => `
         <div class="form-check form-check-inline" style="font-size:.82rem;margin-bottom:.3rem">
           <input class="form-check-input" type="checkbox"/>
           <label class="form-check-label">${esp}</label>
         </div>`).join('')}
     </div>
-    <div class="form-section-title">Documentación y Habilitaciones</div>
-    <small class="text-muted d-block mb-2">Ingresa fecha de vencimiento de cada documento. Obligatorio para trabajo en altura / faenas mineras/eléctricas.</small>
-    <div class="row">${docsInputs}</div>
-    <div class="form-section-title mt-2">Adjuntar Documentos</div>
-    <div class="border rounded p-3 text-center mb-3" style="border-style:dashed!important;background:#f8f9fa;cursor:pointer">
-      <i class="fas fa-cloud-upload-alt fa-2x text-muted d-block mb-1"></i>
-      <small class="text-muted">Arrastra documentos aquí (PDF, JPG)</small>
+    <div class="alert alert-info py-2 mb-3" style="font-size:.82rem">
+      <i class="fas fa-info-circle mr-1"></i>
+      Luego de crear el profesional, ve a <strong>Documentación</strong> para cargar y registrar cada habilitación.
     </div>
-    <button class="btn btn-accent btn-sm w-100" onclick="showToast('Profesional registrado correctamente','success');closePanel();renderProfesionales()">
+    <button class="btn btn-accent btn-sm w-100" onclick="showToast('Profesional registrado. Carga ahora su documentación.','success');closePanel();renderProfesionales()">
       <i class="fas fa-user-plus mr-2"></i>Registrar Profesional
-    </button>
-  `;
+    </button>`;
   openPanel('<i class="fas fa-user-plus mr-2"></i>Nuevo Profesional', html);
 }
 
