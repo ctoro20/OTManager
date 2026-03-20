@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Portal de Seguimiento · CGE Distribución</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/4.6.2/css/bootstrap.min.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/admin-lte/3.2.0/css/adminlte.min.css"/>
+<link rel="stylesheet" href="ot-manager.css"/>
+<link rel="stylesheet" href="portal-cliente.css"/>
+</head>
+<body class="hold-transition sidebar-mini layout-fixed">
+<div class="wrapper">
+
+<!-- ═══════════════ NAVBAR ═══════════════ -->
+<nav class="main-header navbar navbar-expand navbar-dark">
+  <ul class="navbar-nav">
+    <li class="nav-item"><a class="nav-link" data-widget="pushmenu" href="#"><i class="fas fa-bars"></i></a></li>
+    <li class="nav-item d-none d-sm-inline-block ml-2">
+      <div class="app-logo"><i class="fas fa-network-wired mr-2" style="color:var(--accent)"></i>OT<span>Manager</span>
+        <span style="font-size:.75rem;font-weight:400;opacity:.7;margin-left:.6rem">· Portal de Seguimiento</span>
+      </div>
+    </li>
+  </ul>
+  <ul class="navbar-nav ml-auto align-items-center">
+    <li class="nav-item dropdown mr-2">
+      <a class="nav-link dropdown-toggle p-0" data-toggle="dropdown" href="#" id="zonaDropdown" style="display:flex;align-items:center;gap:.5rem">
+        <span id="zona-badge" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:.78rem;padding:.35rem .8rem;border-radius:1rem;font-weight:600;display:flex;align-items:center;gap:.4rem;cursor:pointer">
+          <i class="fas fa-map-marker-alt" style="color:var(--accent)"></i>
+          <span id="zona-nombre-badge">ZONAL SAN BERNARDO</span>
+          <i class="fas fa-chevron-down" style="font-size:.6rem;opacity:.7"></i>
+        </span>
+      </a>
+      <div class="dropdown-menu dropdown-menu-left shadow" style="min-width:260px;border:none;border-radius:.6rem;padding:.4rem">
+        <div style="font-size:.7rem;font-weight:700;color:#94a3b8;letter-spacing:1px;padding:.4rem .8rem .2rem">SELECCIONAR ZONAL</div>
+        <div class="dropdown-divider mt-1 mb-1"></div>
+        <a href="#" class="dropdown-item zona-item py-2" onclick="cambiarZona('san-bernardo')" data-zona="san-bernardo">
+          <div style="font-weight:700;font-size:.85rem;color:var(--navy)"><i class="fas fa-map-marker-alt mr-2 text-primary"></i>Zonal San Bernardo</div>
+          <div style="font-size:.72rem;color:#64748b;margin-left:1.4rem">Región Metropolitana Sur</div>
+        </a>
+        <a href="#" class="dropdown-item zona-item py-2" onclick="cambiarZona('rancagua')" data-zona="rancagua">
+          <div style="font-weight:700;font-size:.85rem;color:var(--navy)"><i class="fas fa-map-marker-alt mr-2 text-primary"></i>Zonal Rancagua</div>
+          <div style="font-size:.72rem;color:#64748b;margin-left:1.4rem">Región del Libertador B. O'Higgins</div>
+        </a>
+        <a href="#" class="dropdown-item zona-item py-2" onclick="cambiarZona('talca')" data-zona="talca">
+          <div style="font-weight:700;font-size:.85rem;color:var(--navy)"><i class="fas fa-map-marker-alt mr-2 text-primary"></i>Zonal Talca</div>
+          <div style="font-size:.72rem;color:#64748b;margin-left:1.4rem">Región del Maule</div>
+        </a>
+        <a href="#" class="dropdown-item zona-item py-2" onclick="cambiarZona('concepcion')" data-zona="concepcion">
+          <div style="font-weight:700;font-size:.85rem;color:var(--navy)"><i class="fas fa-map-marker-alt mr-2 text-primary"></i>Zonal Concepción</div>
+          <div style="font-size:.72rem;color:#64748b;margin-left:1.4rem">Región del Biobío</div>
+        </a>
+        <a href="#" class="dropdown-item zona-item py-2" onclick="cambiarZona('chillan')" data-zona="chillan">
+          <div style="font-weight:700;font-size:.85rem;color:var(--navy)"><i class="fas fa-map-marker-alt mr-2 text-primary"></i>Zonal Chillán</div>
+          <div style="font-size:.72rem;color:#64748b;margin-left:1.4rem">Región de Ñuble</div>
+        </a>
+        <a href="#" class="dropdown-item zona-item py-2" onclick="cambiarZona('temuco')" data-zona="temuco">
+          <div style="font-weight:700;font-size:.85rem;color:var(--navy)"><i class="fas fa-map-marker-alt mr-2 text-primary"></i>Zonal Temuco</div>
+          <div style="font-size:.72rem;color:#64748b;margin-left:1.4rem">Región de La Araucanía</div>
+        </a>
+      </div>
+    </li>
+    <li class="nav-item dropdown">
+      <a class="nav-link" data-toggle="dropdown" href="#"><i class="far fa-user-circle fa-lg"></i></a>
+      <div class="dropdown-menu dropdown-menu-right">
+        <a href="#" class="dropdown-item"><i class="fas fa-id-badge mr-2"></i>Juan Pérez<br><small class="text-muted ml-4">CGE Operaciones</small></a>
+        <div class="dropdown-divider"></div>
+        <a href="index.html" class="dropdown-item"><i class="fas fa-tools mr-2 text-primary"></i>Panel Coordinador</a>
+        <div class="dropdown-divider"></div>
+        <a href="#" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt mr-2"></i>Cerrar sesión</a>
+      </div>
+    </li>
+  </ul>
+</nav>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="main-sidebar sidebar-dark-primary elevation-4">
+  <a href="#" class="brand-link">
+    <span class="brand-text"><i class="fas fa-network-wired mr-2" style="color:var(--accent)"></i>OTManager</span>
+  </a>
+  <div class="sidebar">
+    <div class="user-panel mt-3 pb-3 mb-3 d-flex">
+      <div class="image ml-1"><i class="fas fa-user-tie fa-2x" style="color:#4a6080"></i></div>
+      <div class="info">
+        <a href="#" class="d-block">Juan Pérez</a>
+        <small style="color:#4a6080">CGE Distribución</small>
+      </div>
+    </div>
+    <nav class="mt-1">
+      <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview">
+
+        <li class="nav-header">SEGUIMIENTO</li>
+        <li class="nav-item">
+          <a href="#" class="nav-link portal-active" onclick="showPortalPage('portal-dashboard')">
+            <i class="nav-icon fas fa-tachometer-alt"></i><p>Inicio</p>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#" class="nav-link" onclick="showPortalPage('portal-servicios')">
+            <i class="nav-icon fas fa-clipboard-list"></i>
+            <p>Mis Servicios <span class="badge badge-warning right" id="badge-servicios">4</span></p>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#" class="nav-link" onclick="showPortalPage('portal-documentos')">
+            <i class="nav-icon fas fa-folder-open"></i><p>Documentos</p>
+          </a>
+        </li>
+
+        <li class="nav-header">SOLICITUDES</li>
+        <li class="nav-item">
+          <a href="#" class="nav-link" onclick="openNuevoServicio()" style="color:var(--accent) !important;font-weight:600">
+            <i class="nav-icon fas fa-plus-circle"></i><p>Solicitar Servicio</p>
+          </a>
+        </li>
+        <li class="nav-header">CONTACTO</li>
+        <li class="nav-item">
+          <a href="#" class="nav-link" onclick="showContacto()">
+            <i class="nav-icon fas fa-headset"></i><p>Soporte METRICA</p>
+          </a>
+        </li>
+
+        <li class="nav-header" style="margin-top:1rem"></li>
+        <li class="nav-item">
+          <a href="index.html" class="portal-back-link">
+            <i class="fas fa-arrow-left"></i> Volver al Panel Coordinador
+          </a>
+        </li>
+
+      </ul>
+    </nav>
+  </div>
+</aside>
+
+<!-- ═══════════════ CONTENT WRAPPER ═══════════════ -->
+<div class="content-wrapper">
+
+<!-- ─────────────── DASHBOARD ─────────────── -->
+<div id="page-portal-dashboard" class="section-page active">
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6"><h1><i class="fas fa-tachometer-alt mr-2" style="color:var(--accent)"></i>Mi Portal</h1></div>
+        <div class="col-sm-6"><ol class="breadcrumb float-sm-right"><li class="breadcrumb-item active">Inicio</li></ol></div>
+      </div>
+    </div>
+  </div>
+  <section class="content">
+    <div class="container-fluid">
+
+      <!-- Banner bienvenida -->
+      <div class="portal-welcome d-flex justify-content-between align-items-center">
+        <div>
+          <div class="portal-badge"><i class="fas fa-shield-alt mr-1"></i>PORTAL CLIENTE</div>
+          <h2 id="zona-welcome-nombre">Bienvenido, CGE Distribución</h2>
+          <p id="zona-welcome-sub">Zonal San Bernardo &nbsp;·&nbsp; Región Metropolitana Sur &nbsp;·&nbsp; Seguimiento en tiempo real</p>
+        </div>
+        <div class="flex-shrink-0 ml-4">
+          <button onclick="openNuevoServicio()" style="background:var(--accent);color:#fff;border:none;font-family:'Barlow Condensed',sans-serif;font-size:1.15rem;font-weight:700;letter-spacing:.5px;padding:.85rem 2rem;border-radius:.5rem;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap">
+            <i class="fas fa-plus-circle mr-2"></i>Solicitar Nuevo Servicio
+          </button>
+        </div>
+      </div>
+
+      <!-- Métricas -->
+      <div class="row mb-3">
+        <div class="col-lg-3 col-6 mb-3">
+          <div class="metric-box bg-navy">
+            <div class="metric-num" id="portal-metric-total">—</div>
+            <div class="metric-label">Total Servicios</div>
+            <div class="metric-sub"><i class="fas fa-clipboard-list mr-1"></i>Período actual</div>
+            <div class="metric-icon"><i class="fas fa-clipboard-list"></i></div>
+          </div>
+        </div>
+        <div class="col-lg-3 col-6 mb-3">
+          <div class="metric-box bg-amber">
+            <div class="metric-num" id="portal-metric-ejec">—</div>
+            <div class="metric-label">En Ejecución</div>
+            <div class="metric-sub"><i class="fas fa-tools mr-1"></i>En terreno ahora</div>
+            <div class="metric-icon"><i class="fas fa-tools"></i></div>
+          </div>
+        </div>
+        <div class="col-lg-3 col-6 mb-3">
+          <div class="metric-box bg-teal">
+            <div class="metric-num" id="portal-metric-cerrados">—</div>
+            <div class="metric-label">Completados</div>
+            <div class="metric-sub"><i class="fas fa-check-circle mr-1"></i>Con documentación</div>
+            <div class="metric-icon"><i class="fas fa-check-double"></i></div>
+          </div>
+        </div>
+        <div class="col-lg-3 col-6 mb-3">
+          <div class="metric-box bg-ruby">
+            <div class="metric-num" id="portal-metric-pend">—</div>
+            <div class="metric-label">En Proceso</div>
+            <div class="metric-sub"><i class="fas fa-clock mr-1"></i>Coordinación activa</div>
+            <div class="metric-icon"><i class="fas fa-clock"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla resumen -->
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="card-title"><i class="fas fa-clipboard-list mr-2 text-primary"></i>Estado de Servicios</h3>
+          <button class="btn btn-sm btn-accent" onclick="showPortalPage('portal-servicios')">
+            <i class="fas fa-list mr-1"></i>Ver todos
+          </button>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-tickets mb-0">
+            <thead>
+              <tr><th>ID OT</th><th>Servicio</th><th>Sucursal</th><th>Estado</th><th>Progreso</th><th></th></tr>
+            </thead>
+            <tbody id="portal-tabla-body"></tbody>
+          </table>
+        </div>
+        <div class="card-footer text-right">
+          <a href="#" onclick="showPortalPage('portal-servicios')" class="text-primary" style="font-size:.82rem">Ver detalle de cada servicio →</a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+
+<!-- ─────────────── MIS SERVICIOS ─────────────── -->
+<div id="page-portal-servicios" class="section-page">
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6"><h1><i class="fas fa-clipboard-list mr-2" style="color:var(--accent)"></i>Mis Servicios</h1></div>
+        <div class="col-sm-6"><ol class="breadcrumb float-sm-right"><li class="breadcrumb-item"><a href="#">Inicio</a></li><li class="breadcrumb-item active">Servicios</li></ol></div>
+      </div>
+    </div>
+  </div>
+  <section class="content">
+    <div class="container-fluid">
+
+      <!-- Barra superior: filtros + botón -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="card flex-grow-1 mr-3 mb-0">
+          <div class="card-body py-2">
+            <div class="d-flex align-items-center" style="gap:.5rem">
+              <span style="font-size:.82rem;font-weight:600;color:#495057;white-space:nowrap">Filtrar:</span>
+              <button class="btn btn-sm btn-outline-secondary filter-btn active-filter" onclick="filterServicios(this, '')">Todos</button>
+              <button class="btn btn-sm btn-outline-warning filter-btn"  onclick="filterServicios(this,'En Ejecución')">En Ejecución</button>
+              <button class="btn btn-sm btn-outline-info filter-btn"     onclick="filterServicios(this,'Asignado')">Asignado</button>
+              <button class="btn btn-sm btn-outline-primary filter-btn"  onclick="filterServicios(this,'En Revisión')">En Revisión</button>
+              <button class="btn btn-sm btn-outline-success filter-btn"  onclick="filterServicios(this,'Cerrado')">Cerrado</button>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-accent flex-shrink-0" style="font-size:.95rem;font-weight:700;letter-spacing:.3px;padding:.6rem 1.4rem;box-shadow:0 4px 16px rgba(232,160,32,.4)" onclick="openNuevoServicio()">
+          <i class="fas fa-plus-circle mr-2"></i>Solicitar Nuevo Servicio
+        </button>
+      </div>
+
+      <div class="row" id="portal-servicios-grid"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ─────────────── DOCUMENTOS ─────────────── -->
+<div id="page-portal-documentos" class="section-page">
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6"><h1><i class="fas fa-folder-open mr-2" style="color:var(--accent)"></i>Documentos</h1></div>
+        <div class="col-sm-6"><ol class="breadcrumb float-sm-right"><li class="breadcrumb-item"><a href="#">Inicio</a></li><li class="breadcrumb-item active">Documentos</li></ol></div>
+      </div>
+    </div>
+  </div>
+  <section class="content">
+    <div class="container-fluid">
+      <div class="card mb-3">
+        <div class="card-body py-2">
+          <div class="row align-items-center">
+            <div class="col">
+              <small class="text-muted">Documentos disponibles para descarga: informes de cierre, hojas de recepción firmadas y resultados técnicos.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="portal-docs-list"></div>
+    </div>
+  </section>
+</div>
+
+</div><!-- /content-wrapper -->
+
+<footer class="main-footer" style="font-size:.8rem">
+  <strong>OTManager · CGE Distribución &copy; 2025</strong>
+  <div class="float-right">Portal de Seguimiento — Servicios de Red</div>
+</footer>
+
+<!-- ═══════════════ SLIDE PANEL ═══════════════ -->
+<div id="panelOverlay" onclick="closePanel(); closeProfPanel();"></div>
+<div id="slidePanel">
+  <div class="panel-header">
+    <h5 id="panelTitle"><i class="fas fa-search mr-2"></i>Seguimiento</h5>
+    <button class="panel-close" onclick="closePanel()"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="p-3" id="panelContent"></div>
+</div>
+
+<!-- ═══════════════ PANEL PROFESIONAL ═══════════════ -->
+<div id="profPanel">
+  <div class="panel-header" style="background:linear-gradient(90deg,#064e3b,#059669)">
+    <h5><i class="fas fa-id-badge mr-2"></i>Ficha del Profesional</h5>
+    <button class="panel-close" onclick="closeProfPanel()"><i class="fas fa-times"></i></button>
+  </div>
+  <div id="profPanelContent"></div>
+</div>
+
+<!-- ═══════════════ SCRIPTS ═══════════════ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/4.6.2/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/admin-lte/3.2.0/js/adminlte.min.js"></script>
+<script src="portal-cliente.js"></script>
+<script>
+  function filterServicios(btn, estado) {
+    $('.filter-btn').removeClass('active-filter');
+    btn.classList.add('active-filter');
+    renderPortalServicios(estado || null);
+  }
+  function showContacto() {
+    openPanel('<i class="fas fa-headset mr-2"></i>Soporte METRICA', `
+      <div class="text-center mb-4">
+        <div class="prof-avatar-lg mx-auto mb-2" style="width:64px;height:64px;font-size:1.4rem;background:var(--navy)">CM</div>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-size:1.2rem;font-weight:700;color:var(--navy)">Carlos Méndez</div>
+        <div style="font-size:.85rem;color:#6c757d">Coordinador de Contrato — METRICA</div>
+      </div>
+      <div class="form-section-title">Contacto Directo</div>
+      <div class="mb-2" style="font-size:.9rem"><i class="fas fa-phone mr-2 text-primary"></i>+56 2 2345 6789</div>
+      <div class="mb-2" style="font-size:.9rem"><i class="fas fa-envelope mr-2 text-primary"></i>c.mendez@metrica-global.com</div>
+      <div class="mb-4" style="font-size:.9rem"><i class="fas fa-clock mr-2 text-primary"></i>Lun–Vie 08:00–18:00 · Emergencias 24/7</div>
+      <div class="form-section-title">Enviar Mensaje</div>
+      <div class="mb-2">
+        <label class="form-label-sm">Asunto</label>
+        <input class="form-control form-control-sm" placeholder="Consulta sobre servicio OT-..."/>
+      </div>
+      <div class="mb-3">
+        <label class="form-label-sm">Mensaje</label>
+        <textarea class="form-control form-control-sm" rows="4" placeholder="Describa su consulta..."></textarea>
+      </div>
+      <button class="btn btn-accent btn-sm w-100"><i class="fas fa-paper-plane mr-2"></i>Enviar Mensaje</button>
+    `);
+  }
+</script>
+</body>
+</html>
