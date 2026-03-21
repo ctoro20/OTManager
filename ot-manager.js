@@ -96,6 +96,11 @@ const DOCS_INDUSTRIA = [
   { key:'induccion',     label:'Inducción de Faena / Contratista',       grupo:'Acceso',         icon:'clipboard-check', obligatorio:false },
 ];
 
+const INITIAL_PLANIFICACION = {
+  'OT-2025-003': { profesionalId:'PRO-001', fecha:'2026-03-23' },
+  'OT-2025-006': { profesionalId:'PRO-003', fecha:'2026-03-25' },
+};
+
 // ══════════════════════════════════════════════════════
 //  DOC HELPERS
 // ══════════════════════════════════════════════════════
@@ -120,6 +125,33 @@ function fmtFecha(iso) {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
+
+function parseISODate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function toISODate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDays(date, days) {
+  const next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function startOfWeek(date) {
+  const base = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayIndex = (base.getDay() + 6) % 7;
+  base.setDate(base.getDate() - dayIndex);
+  return base;
+}
+
+const PLAN_REFERENCE_DATE = parseISODate('2026-03-23');
 
 function getDocMeta(key, doc) {
   const config = DOCS_INDUSTRIA.find(item => item.key === key) || {};
@@ -176,6 +208,96 @@ function prioIcon(p) {
   return `<span class="${p==='Alta'?'text-danger':p==='Media'?'text-warning':'text-success'}" style="font-size:.8rem;font-weight:700"><i class="fas ${map[p]||'fa-minus'} mr-1"></i>${p}</span>`;
 }
 
+function ebClass(estado) {
+  return {
+    'En Ejecución':'eb-ejecucion',
+    'Cerrado':'eb-cerrado',
+    'En Revisión':'eb-revision',
+    'Asignado':'eb-asignado',
+    'Disponible':'eb-asignado',
+    'Recibido':'eb-recibido',
+    'Rechazado':'eb-rechazado'
+  }[estado] || 'eb-recibido';
+}
+
+function ticketProgressValue(estado) {
+  return {
+    'Recibido': 10,
+    'En Revisión': 20,
+    'Disponible': 35,
+    'Asignado': 55,
+    'En Ejecución': 75,
+    'Cerrado': 100,
+    'Rechazado': 0
+  }[estado] ?? 0;
+}
+
+function ticketStageState(ticket) {
+  const order = ['Recibido', 'En Revisión', 'Asignado', 'En Ejecución', 'Cerrado'];
+  const currentIndex = order.indexOf(ticket.estado === 'Disponible' ? 'Asignado' : ticket.estado);
+  return [
+    { label:'Solicitud', icon:'inbox', state: currentIndex >= 0 ? 'done' : 'todo' },
+    { label:'Revisión', icon:'search', state: currentIndex >= 1 ? 'done' : 'todo' },
+    { label:'Asignación', icon:'user-check', state: currentIndex >= 2 ? 'done' : ticket.asignado ? 'active' : 'todo' },
+    { label:'Ejecución', icon:'hard-hat', state: currentIndex >= 3 ? (ticket.estado === 'En Ejecución' ? 'active' : 'done') : 'todo' },
+    { label:'Cierre', icon:'check-circle', state: ticket.estado === 'Cerrado' ? 'done' : 'todo' }
+  ];
+}
+
+function ticketTimeline(ticket) {
+  const effectiveState = ticket.estado === 'Disponible' ? 'Asignado' : ticket.estado;
+  const order = ['Recibido', 'En Revisión', 'Asignado', 'En Ejecución', 'Cerrado'];
+  const currentIndex = order.indexOf(effectiveState);
+  const assignedLabel = ticket.asignado || 'Profesional por definir';
+  const executionDate = ticket.fechaEjecucion ? fmtFecha(ticket.fechaEjecucion) : 'Est. por coordinar';
+  return [
+    {
+      fecha: fmtFecha(ticket.fecha),
+      evento: 'Solicitud recibida',
+      desc: `Requerimiento ingresado por ${ticket.solicitante || 'solicitante no informado'}.`,
+      icon: 'clipboard-list',
+      color: '#6c757d',
+      done: true
+    },
+    {
+      fecha: fmtFecha(ticket.fecha),
+      evento: 'Revisión técnica',
+      desc: 'Antecedentes técnicos y operacionales en validación por coordinación.',
+      icon: 'search',
+      color: '#0d6efd',
+      done: currentIndex > 1,
+      active: currentIndex === 1
+    },
+    {
+      fecha: executionDate,
+      evento: currentIndex >= 2 ? 'Coordinación técnica' : 'Asignación técnico',
+      desc: currentIndex >= 2 ? `${assignedLabel} asignado al servicio.` : 'Pendiente de asignación de profesional habilitado.',
+      icon: 'user-check',
+      color: '#2563eb',
+      done: currentIndex > 2,
+      active: currentIndex === 2
+    },
+    {
+      fecha: executionDate,
+      evento: currentIndex >= 3 ? 'Técnico en terreno' : 'Trabajos en proceso',
+      desc: currentIndex >= 3 ? `${assignedLabel} en ${ticket.direccion}.` : `Ejecución prevista en ${ticket.direccion}.`,
+      icon: 'hard-hat',
+      color: '#fd7e14',
+      done: currentIndex > 3,
+      active: currentIndex === 3
+    },
+    {
+      fecha: ticket.estado === 'Cerrado' ? executionDate : 'Est. ' + (ticket.fechaEjecucion ? fmtFecha(ticket.fechaEjecucion) : fmtFecha(ticket.fecha)),
+      evento: 'Cierre y validación',
+      desc: 'Pruebas finales y entrega de informe técnico de cierre.',
+      icon: 'check-double',
+      color: '#198754',
+      done: ticket.estado === 'Cerrado',
+      active: false
+    }
+  ];
+}
+
 function showToast(msg, type='success') {
   const icons = { success:'check-circle', danger:'times-circle', warning:'exclamation-triangle', info:'info-circle' };
   const t = $(`<div class="alert alert-${type} alert-dismissible shadow" style="position:fixed;top:65px;right:18px;z-index:99999;min-width:290px;border-radius:.5rem;animation:fadeInR .3s ease">
@@ -204,6 +326,7 @@ function showPage(name) {
   $(`#page-${name}`).addClass('active');
   $('.nav-sidebar .nav-link').removeClass('active');
   $(`.nav-link[onclick="showPage('${name}')"]`).addClass('active');
+  if (name === 'planificacion') renderPlanificacion();
   if (name === 'kanban')        renderKanban();
   if (name === 'profesionales') renderProfesionales();
   if (name === 'tickets')       renderTicketsTable();
@@ -338,53 +461,173 @@ function renderTicketsTable() {
 function verTicket(id) {
   const t = TICKETS.find(x => x.id === id);
   if (!t) return;
-  const html = `
+  const professional = PROFESIONALES.find(p => p.id === t.profesionalId || p.nombre === t.asignado);
+  const progress = ticketProgressValue(t.estado);
+  const STEPS = [
+    { label:'Recibido', icon:'inbox' },
+    { label:'En Revisión', icon:'search' },
+    { label:'Asignado', icon:'user-check' },
+    { label:'En Ejecución', icon:'tools' },
+    { label:'Cerrado', icon:'check-double' },
+  ];
+  const ORDER = ['Recibido','En Revisión','Asignado','En Ejecución','Cerrado'];
+  const current = ORDER.indexOf(t.estado === 'Disponible' ? 'Asignado' : t.estado === 'Rechazado' ? 'En Revisión' : t.estado);
+  const stepsHtml = STEPS.map((st, i) => {
+    const cls = i < current ? 'done' : i === current ? 'active' : '';
+    return `<div class="p-step ${cls}">
+      <div class="p-dot"><i class="fas fa-${st.icon}" style="font-size:.6rem"></i></div>
+      <span>${st.label}</span>
+    </div>`;
+  }).join('');
+
+  const profHtml = professional
+    ? `<div class="prof-info-card">
+        <div class="d-flex align-items-start" style="gap:.8rem">
+          <div class="prof-avatar-lg">${professional.nombre.split(' ').map(x => x[0]).join('').substring(0, 2)}</div>
+          <div style="flex:1">
+            <div style="font-family:'Barlow Condensed',sans-serif;font-size:1.05rem;font-weight:700;color:var(--navy)">${professional.nombre}</div>
+            <div style="font-size:.78rem;color:#6c757d">${professional.cargo}</div>
+            <div class="mt-1">${professional.especialidades.slice(0,3).map(e=>`<span class="badge badge-light border mr-1" style="font-size:.68rem">${e}</span>`).join('')}</div>
+            <div class="mt-1" style="font-size:.8rem">
+              <i class="fas fa-phone mr-1 text-primary"></i>${professional.telefono}
+              &nbsp;&nbsp;<i class="fas fa-envelope mr-1 text-primary"></i>${professional.email}
+            </div>
+          </div>
+        </div>
+        <div class="mt-2 pt-2" style="border-top:1px solid #c7d8f5">
+          <button class="btn btn-sm btn-outline-primary w-100" onclick="openProfesionalDetail('${professional.id}')">
+            <i class="fas fa-id-badge mr-2"></i>Ver perfil y documentación habilitante
+          </button>
+        </div>
+      </div>`
+    : `<div class="text-center py-3 text-muted" style="background:#f9fafb;border-radius:.5rem;font-size:.85rem">
+        <i class="fas fa-user-clock fa-2x d-block mb-1 text-muted"></i>
+        Profesional en proceso de asignación
+      </div>`;
+
+  const tlHtml = ticketTimeline(t).map(item => `
+    <div class="tl-item ${item.done || item.active ? '' : 'pending'}">
+      <div class="tl-dot" style="background:${item.done || item.active ? item.color : '#e5e7eb'}"><i class="fas fa-${item.icon}" style="font-size:.6rem"></i></div>
+      <div class="tl-body">
+        <div class="tl-event">${item.evento}${item.active ? ' <span class="badge badge-warning" style="font-size:.62rem;vertical-align:middle">En curso</span>' : ''}</div>
+        <div class="tl-desc">${item.desc}</div>
+        <div class="tl-fecha"><i class="fas fa-clock mr-1"></i>${item.fecha}</div>
+      </div>
+    </div>`).join('');
+
+  const fotos = Array.isArray(t.fotos) ? t.fotos : [];
+  const fotosPorTipo = { antes: [], durante: [], despues: [] };
+  fotos.forEach(f => { if (fotosPorTipo[f.tipo]) fotosPorTipo[f.tipo].push(f); });
+  const fotoGrupos = [
+    { tipo:'antes', label:'ANTES', icon:'clock-rotate-left', color:'#334155' },
+    { tipo:'durante', label:'DURANTE', icon:'tools', color:'#c2410c' },
+    { tipo:'despues', label:'DESPUES', icon:'check-circle', color:'#059669' },
+  ];
+  const fotosHtml = fotos.length > 0
+    ? fotoGrupos.map(g => {
+        const lista = fotosPorTipo[g.tipo];
+        if (!lista.length) return '';
+        return `<div class="mb-2">
+          <div style="font-size:.7rem;font-weight:700;color:${g.color};letter-spacing:.5px;margin-bottom:.4rem">
+            <i class="fas fa-${g.icon} mr-1"></i>${g.label} (${lista.length})
+          </div>
+          <div class="photo-grid">${lista.map(f => `
+            <div class="photo-thumb ${f.tipo}">
+              <span class="ph-tag">${f.tipo.toUpperCase()}</span>
+              <i class="fas fa-camera"></i>
+              <div class="ph-label">${f.label}</div>
+            </div>`).join('')}
+          </div>
+        </div>`;
+      }).join('')
+    : `<div class="doc-pendiente"><i class="fas fa-camera mr-2"></i>Sin registro fotográfico aún — se adjuntará durante la ejecución</div>`;
+
+  const DOC_CATEGORIAS = [
+    { key:'recepcion', label:'Hoja de Recepción Firmada', icon:'file-signature', color:'#2563eb' },
+    { key:'informe', label:'Informe de Cierre Técnico', icon:'file-alt', color:'#6f42c1' },
+    { key:'ficha', label:'Ficha Técnica de Materiales', icon:'clipboard-list', color:'#0891b2' },
+    { key:'garantia', label:'Certificado de Garantía de Productos', icon:'award', color:'#d97706' },
+    { key:'seguridad', label:'Matriz de Riesgos / Trabajo Seguro', icon:'shield-alt', color:'#dc2626' },
+  ];
+  const docs = Array.isArray(t.docs) ? t.docs : [];
+  const docsPorCat = {};
+  docs.forEach(d => {
+    const key = d.categoria || 'informe';
+    if (!docsPorCat[key]) docsPorCat[key] = [];
+    docsPorCat[key].push(d);
+  });
+  const docsHtml = DOC_CATEGORIAS.map(cat => {
+    const lista = docsPorCat[cat.key] || [];
+    const itemsHtml = lista.length
+      ? lista.map(d => `
+          <div class="doc-item">
+            <i class="fas fa-file-pdf doc-ico"></i>
+            <div style="flex:1"><div class="doc-name">${d.nombre}</div><div class="doc-tipo">${d.size || 'Documento adjunto'}</div></div>
+            <button class="btn btn-xs btn-outline-primary ml-2"><i class="fas fa-download mr-1"></i>Descargar</button>
+          </div>`).join('')
+      : `<div class="doc-pendiente"><i class="fas fa-clock mr-1"></i>Pendiente de carga — disponible al cierre del servicio</div>`;
+    return `<div class="doc-categoria mb-3">
+      <div class="doc-cat-header" style="border-left:3px solid ${cat.color}">
+        <i class="fas fa-${cat.icon} mr-2" style="color:${cat.color}"></i>
+        <span style="font-weight:700;font-size:.82rem;color:var(--navy)">${cat.label}</span>
+        <span class="ml-auto badge ${lista.length ? 'badge-success' : 'badge-secondary'}" style="font-size:.65rem">
+          ${lista.length ? `<i class="fas fa-check mr-1"></i>${lista.length} archivo${lista.length > 1 ? 's' : ''}` : 'Pendiente'}
+        </span>
+      </div>
+      <div class="doc-cat-body">${itemsHtml}</div>
+    </div>`;
+  }).join('');
+
+  let fechasHtml = `<div class="col-6 mb-2"><label class="form-label-sm">Fecha solicitud</label><div style="font-size:.85rem">${fmtFecha(t.fecha)}</div></div>`;
+  if (t.fechaEjecucion) fechasHtml += `<div class="col-6 mb-2"><label class="form-label-sm">Fecha estimada cierre</label><div style="font-size:.85rem;color:#fd7e14"><i class="fas fa-clock mr-1"></i>${fmtFecha(t.fechaEjecucion)}</div></div>`;
+
+  const html = `<div class="portal-detail">
     <div class="mb-3 d-flex justify-content-between align-items-start">
       <div>
-        <h4 style="font-family:'Barlow Condensed',sans-serif;color:var(--navy);margin:0">${t.id}</h4>
-        <div style="font-size:.82rem;color:#6c757d">${t.tipo} &mdash; ${t.fecha}</div>
+        <h4 style="font-family:'Barlow Condensed',sans-serif;color:var(--navy);margin:0;font-size:1.4rem">${t.id}</h4>
+        <div style="font-size:.83rem;color:#6c757d">${t.tipo} &mdash; ${t.asunto}</div>
       </div>
-      <div>${statusBadge(t.estado)} ${prioIcon(t.prioridad)}</div>
+      <div class="text-right">${statusBadge(t.estado)}<div class="mt-1">${prioIcon(t.prioridad)}</div></div>
     </div>
-    <div class="mb-3">
-      <div class="form-section-title">Información del Servicio</div>
-      <div class="row">
-        <div class="col-12 mb-2"><label class="form-label-sm">Asunto</label><div style="font-weight:600">${t.asunto}</div></div>
-        <div class="col-12 mb-2"><label class="form-label-sm">Descripción</label><div style="font-size:.87rem;line-height:1.6">${t.descripcion}</div></div>
-        <div class="col-12 mb-2"><label class="form-label-sm"><i class="fas fa-map-marker-alt mr-1 text-danger"></i>Dirección</label><div>${t.direccion}</div></div>
-        <div class="col-6 mb-2"><label class="form-label-sm">Solicitante</label><div style="font-size:.87rem">${t.solicitante}</div></div>
-        <div class="col-6 mb-2"><label class="form-label-sm">Origen</label><div><span class="badge badge-light border">${t.origen === 'email' ? '<i class=\'fas fa-envelope mr-1\'></i>Email' : '<i class=\'fas fa-phone mr-1\'></i>Teléfono'}</span></div></div>
-      </div>
+
+    <div class="estado-banner ${ebClass(t.estado)}">
+      <i class="fas fa-circle" style="font-size:.5rem"></i>${t.estado.toUpperCase()}
+      &nbsp;·&nbsp; Progreso: <strong>${progress}%</strong>
     </div>
-    <div class="mb-3">
-      <div class="form-section-title">Asignación</div>
-      ${t.asignado
-        ? `<div class="d-flex align-items-center gap-2"><div class="prof-avatar mr-2" style="width:36px;height:36px;font-size:1rem">${t.asignado.split(' ').map(x => x[0]).join('').substring(0, 2)}</div><strong>${t.asignado}</strong></div>`
-        : `<div class="mb-2 text-muted" style="font-size:.85rem">Sin asignar</div>
-           <select class="form-control form-control-sm mb-2"><option value="">-- Seleccionar profesional --</option>${PROFESIONALES.map(p => `<option>${p.nombre}</option>`).join('')}</select>
-           <button class="btn btn-sm btn-accent"><i class="fas fa-user-check mr-1"></i>Asignar</button>`
-      }
+
+    <div class="form-section-title">Etapas del Servicio</div>
+    <div class="progress-steps">${stepsHtml}</div>
+
+    <div class="form-section-title">Información del Servicio</div>
+    <div class="row mb-3">
+      <div class="col-12 mb-2"><label class="form-label-sm">Descripción</label><div style="font-size:.85rem;line-height:1.6">${t.descripcion}</div></div>
+      <div class="col-12 mb-2"><label class="form-label-sm"><i class="fas fa-map-marker-alt mr-1 text-danger"></i>Dirección</label><div style="font-size:.85rem">${t.direccion}</div></div>
+      <div class="col-6 mb-2"><label class="form-label-sm">Solicitante</label><div style="font-size:.85rem">${t.solicitante || 'No informado'}</div></div>
+      <div class="col-6 mb-2"><label class="form-label-sm">Origen</label><div style="font-size:.85rem">${t.origen === 'email' ? 'Email' : 'Teléfono'}</div></div>
+      ${fechasHtml}
     </div>
-    <div class="mb-3">
-      <div class="form-section-title">Cambiar Estado</div>
-      <div class="d-flex flex-wrap gap-1" style="gap:.4rem">
-        ${['Recibido','En Revisión','Disponible','Asignado','En Ejecución','Cerrado','Rechazado'].map(s =>
-          `<button class="btn btn-sm ${s === t.estado ? 'btn-primary' : 'btn-outline-secondary'}" onclick="cambiarEstado('${t.id}','${s}')">${s}</button>`
-        ).join('')}
-      </div>
+
+    <div class="form-section-title">Profesional a Cargo</div>
+    <div class="mb-3">${profHtml}</div>
+
+    <div class="form-section-title">Seguimiento de la Ejecución</div>
+    <div class="mb-3">${tlHtml}</div>
+
+    <div class="form-section-title">Registro Fotográfico</div>
+    <div class="mb-3">${fotosHtml}</div>
+
+    <div class="form-section-title">Documentos del Servicio</div>
+    <div class="mb-3">${docsHtml}</div>
+
+    <div class="form-section-title">Acciones</div>
+    <div class="d-flex flex-wrap" style="gap:.45rem">
+      ${['Recibido','En Revisión','Disponible','Asignado','En Ejecución','Cerrado','Rechazado'].map(s =>
+        `<button class="btn btn-sm ${s === t.estado ? 'btn-primary' : 'btn-outline-secondary'}" onclick="cambiarEstado('${t.id}','${s}')">${s}</button>`
+      ).join('')}
+      <button class="btn btn-sm btn-outline-primary" onclick="abrirChecklist('${t.id}')"><i class="fas fa-clipboard-check mr-1"></i>Checklist</button>
     </div>
-    <div class="mb-3">
-      <div class="form-section-title">Checklist de Validación</div>
-      <div style="font-size:.8rem;color:#6c757d" class="mb-1">Completa los antecedentes antes de publicar como "Disponible"</div>
-      <button class="btn btn-sm btn-outline-primary w-100" onclick="abrirChecklist('${t.id}')"><i class="fas fa-clipboard-check mr-1"></i>Abrir Checklist</button>
-    </div>
-    <div>
-      <div class="form-section-title">Historial</div>
-      <div class="timeline-item"><div class="timeline-dot" style="background:#198754"></div><strong>Ticket creado</strong><div class="text-muted">Por Carlos Méndez &mdash; ${t.fecha}</div></div>
-      <div class="timeline-item"><div class="timeline-dot" style="background:#0d6efd"></div><strong>Recibido por coordinador</strong><div class="text-muted">Verificación inicial &mdash; ${t.fecha}</div></div>
-    </div>
-  `;
-  openPanel(`<i class="fas fa-ticket-alt mr-2"></i>${t.id}`, html);
+  </div>`;
+  openPanel(`<i class="fas fa-search mr-2"></i>Seguimiento — ${t.id}`, html);
 }
 
 function cambiarEstado(id, nuevoEstado) {
@@ -561,6 +804,29 @@ function renderKanban() {
 }
 
 // ══════════════════════════════════════════════════════
+//  PLANIFICACIÓN
+// ══════════════════════════════════════════════════════
+function hydratePlanningData() {
+  TICKETS.forEach(t => {
+    const seed = INITIAL_PLANIFICACION[t.id];
+    if (!seed || t.fechaEjecucion || t.profesionalId) return;
+    const profesional = PROFESIONALES.find(p => p.id === seed.profesionalId);
+    if (!profesional) return;
+    t.profesionalId = profesional.id;
+    t.asignado = profesional.nombre;
+    t.fechaEjecucion = seed.fecha;
+    if (['Recibido', 'En Revisión', 'Disponible'].includes(t.estado)) t.estado = 'Asignado';
+  });
+}
+
+function refreshOperationalViews() {
+  renderPlanificacion();
+  renderDashboard();
+  renderTicketsTable();
+  renderKanban();
+}
+
+// ══════════════════════════════════════════════════════
 //  PROFESIONALES
 // ══════════════════════════════════════════════════════
 function renderProfesionales() {
@@ -620,6 +886,10 @@ function renderProfesionales() {
     </div>`;
   });
   $('#profesionalesGrid').html(html);
+}
+
+function openProfesionalDetail(id) {
+  gestionarDocsProfesional(id);
 }
 
 function gestionarDocsProfesional(id) {
@@ -824,8 +1094,444 @@ function guardarProfesional(id) {
   renderProfesionales();
 }
 
+// ══════════════════════════════════════════════════════
+//  PLANIFICACIÓN MENSUAL
+// ══════════════════════════════════════════════════════
+const planningMonthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const planningToday = new Date();
+let planningMonthViewDate = new Date(planningToday.getFullYear(), planningToday.getMonth(), 1);
+let planningSelectedProfessional = null;
+let planningDragData = null;
+let planningAssignmentMode = false;
+let planningAssignmentProfessionalId = null;
+let planningAssignmentAction = 'assign';
+let planningAssignmentSelectedTickets = new Set();
+let planningAssignmentEligibleTickets = new Set();
+
+function hydrateMonthlyPlanningData() {
+  hydratePlanningData();
+  const seedMonth = planningMonthViewDate.getMonth();
+  const seedYear = planningMonthViewDate.getFullYear();
+  const defaultDates = [1, 3, 8, 10, 15, 17, 22, 24, 29]
+    .map(day => new Date(seedYear, seedMonth, day))
+    .filter(date => date.getMonth() === seedMonth)
+    .map(toISODate);
+  let defaultIdx = 0;
+  TICKETS.forEach(ticket => {
+    if (ticket.profesionalId && !ticket.asignado) {
+      const profesional = PROFESIONALES.find(p => p.id === ticket.profesionalId);
+      if (profesional) ticket.asignado = profesional.nombre;
+    }
+    if (!ticket.profesionalId && ticket.asignado) {
+      const profesional = PROFESIONALES.find(p => p.nombre === ticket.asignado);
+      if (profesional) ticket.profesionalId = profesional.id;
+    }
+    if (!ticket.fechaEjecucion && !['Cerrado', 'Rechazado'].includes(ticket.estado)) {
+      ticket.fechaEjecucion = defaultDates[defaultIdx % defaultDates.length];
+      defaultIdx++;
+    }
+  });
+}
+
+function getPlanningMonthTickets() {
+  hydrateMonthlyPlanningData();
+  return TICKETS.filter(t => !['Cerrado', 'Rechazado'].includes(t.estado));
+}
+
+function buildPlanningCalendarData() {
+  const data = {};
+  const year = planningMonthViewDate.getFullYear();
+  const month = planningMonthViewDate.getMonth();
+  getPlanningMonthTickets().forEach(ticket => {
+    if (!ticket.fechaEjecucion) return;
+    const dt = parseISODate(ticket.fechaEjecucion);
+    if (dt.getFullYear() !== year || dt.getMonth() !== month) return;
+    const day = dt.getDate();
+    if (!data[day]) data[day] = [];
+    data[day].push(ticket);
+  });
+  Object.keys(data).forEach(day => {
+    data[day].sort((a, b) => {
+      const weight = { Alta:0, Media:1, Baja:2 };
+      return (weight[a.prioridad] ?? 3) - (weight[b.prioridad] ?? 3);
+    });
+  });
+  return data;
+}
+
+function getPlanningTicketVisualClass(ticket) {
+  if (!ticket.profesionalId) return 'unassigned';
+  const profesional = PROFESIONALES.find(p => p.id === ticket.profesionalId);
+  if (profesional && getEstadoProf(profesional) === 'bloqueado') return 'blocked-ticket';
+  return 'assigned';
+}
+
+function planningTicketMatchesFilter(ticket) {
+  if (!planningSelectedProfessional) return true;
+  if (planningSelectedProfessional === 'unassigned') return !ticket.profesionalId;
+  return ticket.profesionalId === planningSelectedProfessional;
+}
+
+function closePlanningProfessionalMenus() {
+  document.querySelectorAll('.cal-inspector-menu.show').forEach(menu => menu.classList.remove('show'));
+}
+
+function togglePlanningProfessionalMenu(event, professionalId) {
+  event.stopPropagation();
+  const menu = document.getElementById(`planningMenu-${professionalId}`);
+  if (!menu) return;
+  const willShow = !menu.classList.contains('show');
+  closePlanningProfessionalMenus();
+  if (willShow) menu.classList.add('show');
+}
+
+function getPlanningProfessionalName(professionalId) {
+  if (professionalId === 'unassigned') return 'Sin asignar';
+  const profesional = PROFESIONALES.find(p => p.id === professionalId);
+  return profesional ? profesional.nombre : 'Profesional';
+}
+
+function updatePlanningAssignmentUI() {
+  const grid = document.getElementById('planningCalGrid');
+  const bar = document.getElementById('planningAssignBar');
+  if (grid) grid.classList.toggle('assigning-mode', planningAssignmentMode);
+
+  document.querySelectorAll('#planningCalGrid .cal-oi').forEach(card => {
+    const ticketId = card.dataset.ticketId;
+    const eligible = !planningAssignmentMode
+      || planningAssignmentAction !== 'unassign'
+      || planningAssignmentEligibleTickets.has(ticketId);
+    if (!eligible) planningAssignmentSelectedTickets.delete(ticketId);
+    card.classList.toggle('assign-selected', planningAssignmentSelectedTickets.has(ticketId));
+    card.classList.toggle('assign-disabled', planningAssignmentMode && planningAssignmentAction === 'unassign' && !eligible);
+    card.style.opacity = planningAssignmentMode && planningAssignmentAction === 'unassign' && !eligible ? '0.32' : '';
+  });
+
+  if (!bar) return;
+  if (!planningAssignmentMode) {
+    bar.style.display = 'none';
+    return;
+  }
+
+  document.getElementById('planningAssignModeLabel').textContent =
+    planningAssignmentAction === 'unassign' ? 'Desasignar tickets de' : 'Asignar tickets a';
+  document.getElementById('planningAssignProfessionalName').textContent =
+    getPlanningProfessionalName(planningAssignmentProfessionalId);
+  document.getElementById('planningAssignCountNum').textContent = planningAssignmentSelectedTickets.size;
+  const confirmBtn = document.getElementById('planningAssignConfirmBtn');
+  if (confirmBtn) {
+    confirmBtn.disabled = planningAssignmentSelectedTickets.size === 0;
+    confirmBtn.textContent = planningAssignmentAction === 'unassign' ? 'Desasignar' : 'Asignar';
+  }
+  bar.style.display = 'flex';
+}
+
+function startPlanningBatchAssign(professionalId, action, event) {
+  if (event) event.stopPropagation();
+  closePlanningProfessionalMenus();
+  planningAssignmentMode = true;
+  planningAssignmentProfessionalId = professionalId;
+  planningAssignmentAction = action === 'unassign' ? 'unassign' : 'assign';
+  planningAssignmentSelectedTickets = new Set();
+  planningAssignmentEligibleTickets = new Set();
+
+  if (planningAssignmentAction === 'unassign') {
+    getPlanningMonthTickets().forEach(ticket => {
+      if (ticket.profesionalId === professionalId) planningAssignmentEligibleTickets.add(ticket.id);
+    });
+  }
+
+  planningSelectedProfessional = null;
+  renderPlanificacion();
+  updatePlanningAssignmentUI();
+  const modeLabel = planningAssignmentAction === 'unassign' ? 'desasignacion' : 'asignacion';
+  showToast(`Modo ${modeLabel}: <strong>${getPlanningProfessionalName(professionalId)}</strong>.`, 'info');
+}
+
+function cancelPlanningBatchAssign() {
+  planningAssignmentMode = false;
+  planningAssignmentProfessionalId = null;
+  planningAssignmentAction = 'assign';
+  planningAssignmentSelectedTickets = new Set();
+  planningAssignmentEligibleTickets = new Set();
+  updatePlanningAssignmentUI();
+}
+
+function confirmPlanningBatchAssign() {
+  if (!planningAssignmentMode || !planningAssignmentProfessionalId || planningAssignmentSelectedTickets.size === 0) return;
+  const professionalId = planningAssignmentProfessionalId;
+  const professionalName = getPlanningProfessionalName(professionalId);
+
+  planningAssignmentSelectedTickets.forEach(ticketId => {
+    const ticket = TICKETS.find(t => t.id === ticketId);
+    if (!ticket) return;
+    if (planningAssignmentAction === 'unassign') {
+      ticket.profesionalId = '';
+      ticket.asignado = '';
+      if (!['Recibido', 'En Revisión', 'Cerrado'].includes(ticket.estado)) ticket.estado = 'Disponible';
+      return;
+    }
+    const professional = PROFESIONALES.find(p => p.id === professionalId);
+    if (!professional) return;
+    ticket.profesionalId = professional.id;
+    ticket.asignado = professional.nombre;
+    if (!['En Ejecución', 'Cerrado'].includes(ticket.estado)) ticket.estado = 'Asignado';
+  });
+
+  const total = planningAssignmentSelectedTickets.size;
+  planningAssignmentMode = false;
+  planningAssignmentProfessionalId = null;
+  const actionDone = planningAssignmentAction;
+  planningAssignmentAction = 'assign';
+  planningAssignmentSelectedTickets = new Set();
+  planningAssignmentEligibleTickets = new Set();
+  refreshOperationalViews();
+  updatePlanningAssignmentUI();
+  if (actionDone === 'unassign') {
+    showToast(`${total} ticket(s) desasignados de <strong>${professionalName}</strong>.`, 'warning');
+  } else {
+    showToast(`${total} ticket(s) asignados a <strong>${professionalName}</strong>.`, 'success');
+  }
+}
+
+function handlePlanningTicketClick(event, ticketId) {
+  if (!planningAssignmentMode) {
+    verTicket(ticketId);
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  if (planningAssignmentAction === 'unassign' && !planningAssignmentEligibleTickets.has(ticketId)) return;
+  if (planningAssignmentSelectedTickets.has(ticketId)) planningAssignmentSelectedTickets.delete(ticketId);
+  else planningAssignmentSelectedTickets.add(ticketId);
+  updatePlanningAssignmentUI();
+}
+
+function renderPlanningProfessionalPanel() {
+  const visibleMonthTickets = getPlanningMonthTickets().filter(ticket => {
+    const dt = parseISODate(ticket.fechaEjecucion);
+    return dt.getFullYear() === planningMonthViewDate.getFullYear() && dt.getMonth() === planningMonthViewDate.getMonth();
+  });
+  const unassignedCount = visibleMonthTickets.filter(t => !t.profesionalId).length;
+  let html = `<div class="cal-inspectors-title">Profesionales</div>
+    <div class="cal-inspector-card ${planningSelectedProfessional === 'unassigned' ? 'selected' : ''}" data-professional="unassigned"
+      draggable="true" ondragstart="startPlanningProfessionalDrag(event,'unassigned')" ondragend="endPlanningDrag(event)"
+      onclick="togglePlanningProfessionalFilter('unassigned')">
+      <div class="cal-inspector-info">
+        <div class="cal-inspector-name">Sin asignar</div>
+        <div class="cal-inspector-role">Tickets calendarizados sin profesional</div>
+      </div>
+      <div class="cal-inspector-right">
+        <div class="cal-inspector-count ${unassignedCount ? 'has-items' : ''}" id="planningCount-unassigned">${unassignedCount}</div>
+      </div>
+    </div>`;
+
+  PROFESIONALES.forEach(prof => {
+    const count = visibleMonthTickets.filter(t => t.profesionalId === prof.id).length;
+    const estado = getEstadoProf(prof);
+    html += `<div class="cal-inspector-card ${planningSelectedProfessional === prof.id ? 'selected' : ''}" data-professional="${prof.id}"
+      draggable="true" ondragstart="startPlanningProfessionalDrag(event,'${prof.id}')" ondragend="endPlanningDrag(event)"
+      onclick="togglePlanningProfessionalFilter('${prof.id}')">
+      <div class="cal-inspector-info">
+        <div class="cal-inspector-name">${prof.nombre}</div>
+        <div class="cal-inspector-role">${estado === 'bloqueado' ? 'Bloqueado para asignación' : prof.cargo}</div>
+      </div>
+      <div class="cal-inspector-right">
+        <div class="cal-inspector-count ${estado === 'bloqueado' ? 'blocked' : (count ? 'has-items' : '')}" id="planningCount-${prof.id}">${count}</div>
+        <button class="cal-inspector-menu-btn" onclick="event.stopPropagation(); openProfesionalDetail('${prof.id}')" title="Ver perfil">
+          <i class="fa-solid fa-id-badge"></i>
+        </button>
+        ${estado === 'bloqueado' ? '' : `<button class="cal-inspector-menu-btn" onclick="togglePlanningProfessionalMenu(event,'${prof.id}')" title="Acciones"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+        <div class="cal-inspector-menu" id="planningMenu-${prof.id}">
+          <button onclick="event.stopPropagation(); openProfesionalDetail('${prof.id}')">Ver perfil</button>
+          <button onclick="startPlanningBatchAssign('${prof.id}','assign',event)">Asignar tickets</button>
+          <button onclick="startPlanningBatchAssign('${prof.id}','unassign',event)">Desasignar tickets</button>
+        </div>`}
+      </div>
+    </div>`;
+  });
+  $('#planningProfessionalsPanel').html(html);
+}
+
+function renderPlanningCalendar() {
+  const grid = $('#planningCalGrid');
+  const data = buildPlanningCalendarData();
+  const year = planningMonthViewDate.getFullYear();
+  const month = planningMonthViewDate.getMonth();
+  $('#planningMonthTitle').text(`${planningMonthNames[month]} ${year}`);
+
+  const days = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
+  let html = days.map(day => `<div class="cal-day-header">${day}</div>`).join('');
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const jsFirstDay = new Date(year, month, 1).getDay();
+  const firstDayOffset = (jsFirstDay + 6) % 7;
+
+  for (let i = 0; i < firstDayOffset; i++) html += '<div class="cal-day empty"></div>';
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dayOfWeek = (firstDayOffset + day - 1) % 7;
+    const isWeekend = dayOfWeek >= 5;
+    const tickets = (data[day] || []).filter(ticket => planningTicketMatchesFilter(ticket));
+      html += `<div class="cal-day${isWeekend ? ' weekend' : ''}" data-day="${day}"
+      ondragover="allowPlanningCalendarDrop(event)"
+      ondragleave="leavePlanningCalendarDrop(event)"
+      ondrop="dropPlanningOnDay(event, ${day})">
+      <div class="day-num">${day}</div>
+      <div class="oi-container">`;
+
+    tickets.forEach(ticket => {
+      const visualClass = getPlanningTicketVisualClass(ticket);
+      const typeIcon = ticket.tipo === 'Emergencia'
+        ? '<i class="fa-solid fa-triangle-exclamation oi-type-icon" title="Emergencia"></i>'
+        : ticket.tipo === 'Mantención'
+          ? '<i class="fa-solid fa-screwdriver-wrench oi-type-icon" title="Mantención"></i>'
+          : '<i class="fa-solid fa-network-wired oi-type-icon" title="Servicio"></i>';
+      const badge = visualClass === 'assigned'
+        ? '<span class="etfa-dot green" title="Asignado"><i class="fa-solid fa-user-check"></i></span>'
+        : visualClass === 'blocked-ticket'
+          ? '<span class="etfa-dot red" title="Profesional bloqueado"><i class="fa-solid fa-ban"></i></span>'
+          : '';
+      html += `<div class="cal-oi ${visualClass}" draggable="true" data-ticket-id="${ticket.id}" data-professional-id="${ticket.profesionalId || ''}"
+        ondragstart="startPlanningTicketDrag(event,'${ticket.id}')" ondragend="endPlanningDrag(event)" onclick="handlePlanningTicketClick(event,'${ticket.id}')">
+        ${badge}
+        <div class="oi-title">${typeIcon}<span>${ticket.id} · ${ticket.asunto}</span></div>
+        <div class="oi-detail">${ticket.prioridad} · ${ticket.asignado || 'Sin profesional'}</div>
+      </div>`;
+    });
+
+    html += '</div></div>';
+  }
+
+  grid.html(html);
+}
+
+function renderPlanificacion() {
+  renderPlanningProfessionalPanel();
+  renderPlanningCalendar();
+  updatePlanningAssignmentUI();
+}
+
+function planningGoToday() {
+  const today = new Date();
+  planningMonthViewDate = new Date(today.getFullYear(), today.getMonth(), 1);
+  renderPlanificacion();
+}
+
+function changePlanningMonth(delta) {
+  planningMonthViewDate = new Date(planningMonthViewDate.getFullYear(), planningMonthViewDate.getMonth() + delta, 1);
+  renderPlanificacion();
+}
+
+function changePlanningYear(delta) {
+  planningMonthViewDate = new Date(planningMonthViewDate.getFullYear() + delta, planningMonthViewDate.getMonth(), 1);
+  renderPlanificacion();
+}
+
+function togglePlanningProfessionalFilter(professionalId) {
+  if (planningAssignmentMode) return;
+  planningSelectedProfessional = planningSelectedProfessional === professionalId ? null : professionalId;
+  renderPlanificacion();
+}
+
+function startPlanningTicketDrag(event, ticketId) {
+  if (planningAssignmentMode) {
+    event.preventDefault();
+    return;
+  }
+  planningDragData = { type:'ticket', ticketId };
+  event.currentTarget.classList.add('dragging');
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', ticketId);
+}
+
+function startPlanningProfessionalDrag(event, professionalId) {
+  if (planningAssignmentMode) {
+    event.preventDefault();
+    return;
+  }
+  planningDragData = { type:'professional', professionalId };
+  event.currentTarget.classList.add('dragging-inspector');
+  event.dataTransfer.effectAllowed = 'copy';
+  event.dataTransfer.setData('text/plain', professionalId);
+}
+
+function endPlanningDrag(event) {
+  if (event.currentTarget) {
+    event.currentTarget.classList.remove('dragging');
+    event.currentTarget.classList.remove('dragging-inspector');
+  }
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  document.querySelectorAll('.inspector-drop-target').forEach(el => el.classList.remove('inspector-drop-target'));
+  planningDragData = null;
+}
+
+function allowPlanningCalendarDrop(event) {
+  event.preventDefault();
+  const ticketTarget = event.target.closest('.cal-oi');
+  if (planningDragData && planningDragData.type === 'professional' && ticketTarget) {
+    document.querySelectorAll('.inspector-drop-target').forEach(el => el.classList.remove('inspector-drop-target'));
+    ticketTarget.classList.add('inspector-drop-target');
+    event.currentTarget.classList.remove('drag-over');
+  } else {
+    document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+    event.currentTarget.classList.add('drag-over');
+  }
+}
+
+function leavePlanningCalendarDrop(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) {
+    event.currentTarget.classList.remove('drag-over');
+    event.currentTarget.querySelectorAll('.inspector-drop-target').forEach(el => el.classList.remove('inspector-drop-target'));
+  }
+}
+
+function dropPlanningOnDay(event, day) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('drag-over');
+  document.querySelectorAll('.inspector-drop-target').forEach(el => el.classList.remove('inspector-drop-target'));
+  if (!planningDragData) return;
+
+  if (planningDragData.type === 'ticket') {
+    const ticket = TICKETS.find(t => t.id === planningDragData.ticketId);
+    if (!ticket) return;
+    ticket.fechaEjecucion = `${planningMonthViewDate.getFullYear()}-${String(planningMonthViewDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    refreshOperationalViews();
+    showToast(`Ticket <strong>${ticket.id}</strong> movido al ${fmtFecha(ticket.fechaEjecucion)}.`, 'success');
+  } else if (planningDragData.type === 'professional') {
+    const ticketEl = event.target.closest('.cal-oi');
+    if (!ticketEl) return;
+    const ticket = TICKETS.find(t => t.id === ticketEl.dataset.ticketId);
+    if (!ticket) return;
+
+    if (planningDragData.professionalId === 'unassigned') {
+      ticket.profesionalId = '';
+      ticket.asignado = '';
+      if (!['Recibido', 'En Revisión', 'Cerrado'].includes(ticket.estado)) ticket.estado = 'Disponible';
+      refreshOperationalViews();
+      showToast(`Ticket <strong>${ticket.id}</strong> quedó sin profesional asignado.`, 'warning');
+      return;
+    }
+
+    const profesional = PROFESIONALES.find(p => p.id === planningDragData.professionalId);
+    if (!profesional) return;
+    if (getEstadoProf(profesional) === 'bloqueado') {
+      showToast(`El profesional <strong>${profesional.nombre}</strong> está bloqueado y no puede asignarse.`, 'danger');
+      return;
+    }
+    ticket.profesionalId = profesional.id;
+    ticket.asignado = profesional.nombre;
+    if (!['En Ejecución', 'Cerrado'].includes(ticket.estado)) ticket.estado = 'Asignado';
+    refreshOperationalViews();
+    showToast(`Profesional <strong>${profesional.nombre}</strong> asignado a <strong>${ticket.id}</strong>.`, 'success');
+  }
+}
+
 // ── INIT ──
 $(document).ready(function() {
   renderDashboard();
   renderInbox();
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.cal-inspector-right')) closePlanningProfessionalMenus();
+  });
 });

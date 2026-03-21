@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>OT Manager · Servicios de Red CGE</title>
+<title>OTManager by Metrica · Servicios de Red CGE</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/4.6.2/css/bootstrap.min.css"/>
@@ -18,12 +18,23 @@
   <ul class="navbar-nav">
     <li class="nav-item"><a class="nav-link" data-widget="pushmenu" href="#"><i class="fas fa-bars"></i></a></li>
     <li class="nav-item d-none d-sm-inline-block ml-2">
-      <div class="app-logo"><i class="fas fa-network-wired mr-2" style="color:var(--accent)"></i>OT<span>Manager</span></div>
+      <div class="app-logo">
+        <div class="metrica-lockup">
+          <img src="images/logo-metrica.png" alt="Metrica" class="metrica-logo-img"/>
+        </div>
+        <span class="brand-separator"></span>
+        <div class="product-lockup">
+          <div class="product-line">
+            <span class="product-name"><i class="fas fa-network-wired mr-2" style="color:var(--accent)"></i>OT<span>Manager</span></span>
+            <small>Plataforma para CGE</small>
+          </div>
+        </div>
+      </div>
     </li>
   </ul>
   <ul class="navbar-nav ml-auto align-items-center">
     <li class="nav-item mr-2">
-      <span class="badge" style="background:var(--accent);color:#fff;font-size:.75rem;padding:.3rem .6rem;border-radius:1rem;">
+      <span class="badge brand-client-badge">
         <i class="fas fa-building mr-1"></i>CGE Distribución
       </span>
     </li>
@@ -52,7 +63,11 @@
 <!-- ═══════════════ SIDEBAR ═══════════════ -->
 <aside class="main-sidebar sidebar-dark-primary elevation-4">
   <a href="#" class="brand-link">
-    <span class="brand-text"><i class="fas fa-network-wired mr-2" style="color:var(--accent)"></i>OTManager</span>
+    <span class="brand-text">
+      <span class="sidebar-brand-owner"><img src="images/logo-metrica.png" alt="Metrica" class="sidebar-metrica-logo"/></span>
+      <span class="sidebar-brand-product"><i class="fas fa-network-wired mr-2" style="color:var(--accent)"></i>OTManager</span>
+      <small class="sidebar-brand-client">Software para CGE Distribución</small>
+    </span>
   </a>
   <div class="sidebar">
     <div class="user-panel mt-3 pb-3 mb-3 d-flex">
@@ -81,6 +96,11 @@
         <li class="nav-item">
           <a href="#" class="nav-link" onclick="showPage('kanban')">
             <i class="nav-icon fas fa-columns"></i><p>Tablero Kanban</p>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#" class="nav-link" onclick="showPage('planificacion')">
+            <i class="nav-icon fas fa-calendar-alt"></i><p>Planificación</p>
           </a>
         </li>
         <li class="nav-header">RECURSOS</li>
@@ -351,6 +371,57 @@
   </section>
 </div>
 
+<!-- ───────────── PLANIFICACIÓN ───────────── -->
+<div id="page-planificacion" class="section-page">
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6"><h1><i class="fas fa-calendar-alt mr-2" style="color:var(--accent)"></i>Planificación</h1></div>
+        <div class="col-sm-6"><ol class="breadcrumb float-sm-right"><li class="breadcrumb-item"><a href="#">Inicio</a></li><li class="breadcrumb-item active">Planificación</li></ol></div>
+      </div>
+    </div>
+  </div>
+  <section class="content">
+    <div class="container-fluid">
+      <div class="cal-workspace otm-cal-workspace">
+        <div class="cal-inspectors otm-cal-inspectors" id="planningProfessionalsPanel"></div>
+        <div class="cal-area otm-cal-area">
+          <div class="cal-controls">
+            <div class="cal-nav">
+              <button class="cal-nav-btn today-btn" onclick="planningGoToday()">Hoy</button>
+              <button class="cal-nav-btn" onclick="changePlanningYear(-1)">«</button>
+              <button class="cal-nav-btn" onclick="changePlanningMonth(-1)">‹</button>
+              <span class="cal-month-title" id="planningMonthTitle">marzo 2026</span>
+              <button class="cal-nav-btn" onclick="changePlanningMonth(1)">›</button>
+              <button class="cal-nav-btn" onclick="changePlanningYear(1)">»</button>
+            </div>
+            <div class="planning-cal-hint">
+              Arrastra un ticket entre días para mover la fecha y arrastra un profesional sobre un ticket para asignarlo.
+            </div>
+          </div>
+          <div class="cal-grid otm-cal-grid" id="planningCalGrid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="cal-assign-bar" id="planningAssignBar" style="display:none">
+      <div class="cal-assign-info">
+        <div class="cal-assign-label">
+          <span id="planningAssignModeLabel">Asignar tickets a</span>
+          <strong id="planningAssignProfessionalName">-</strong>
+        </div>
+        <div class="cal-assign-count">
+          <span class="num" id="planningAssignCountNum">0</span>
+          tickets seleccionados
+        </div>
+      </div>
+      <div class="cal-assign-actions">
+        <button class="cal-assign-btn" onclick="cancelPlanningBatchAssign()">Cancelar</button>
+        <button class="cal-assign-btn confirm" id="planningAssignConfirmBtn" onclick="confirmPlanningBatchAssign()">Confirmar</button>
+      </div>
+  </div>
+  </div>
+
 <!-- ───────────── PROFESIONALES ───────────── -->
 <div id="page-profesionales" class="section-page">
   <div class="content-header">
@@ -390,8 +461,8 @@
 </div><!-- /content-wrapper -->
 
 <footer class="main-footer" style="font-size:.8rem">
-  <strong>OTManager · CGE Distribución &copy; 2025</strong>
-  <div class="float-right">v1.0 &mdash; Gestión de Órdenes de Trabajo</div>
+  <strong>OTManager by Metrica · Plataforma operativa CGE Distribución &copy; 2026</strong>
+  <div class="float-right">v1.0 &mdash; Software owner: Metrica</div>
 </footer>
 
 <!-- ═══════════════ SLIDE PANEL ═══════════════ -->
